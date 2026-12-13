@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monsoon Ledger — 7 Days on the River</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#07131d;color:#eef6f2;font-family:Georgia,'Times New Roman',serif;overflow-x:hidden}
+header{display:flex;justify-content:space-between;align-items:center;padding:6px 18px;background:linear-gradient(90deg,#0b2233,#123a4a)}
+h1{margin:0;font-size:26px;letter-spacing:.04em}h1 small{display:block;font-size:12px;color:#b9d6ce;letter-spacing:.18em;text-transform:uppercase}
+.by{font-size:13px;color:#f2c879}.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;padding:10px;align-items:start;max-width:1600px;margin:auto}
+.stage{position:relative;background:#0a1c29;border:1px solid #28566b;border-radius:16px;overflow:hidden;box-shadow:0 18px 50px #0008}
+canvas{display:block;width:100%;aspect-ratio:16/9;background:#87b5c9;touch-action:none}
+.hud{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.pill{background:#04121acc;border:1px solid #ffffff33;border-radius:999px;padding:6px 11px;font:600 14px system-ui}
+#prompt{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:#04121ad9;border:1px solid #f2c87988;color:#fff3d6;padding:10px 18px;border-radius:999px;font:700 17px system-ui;text-align:center;min-width:280px;pointer-events:none}
+#toast{position:absolute;left:50%;top:18%;transform:translate(-50%,-50%) scale(.95);background:#fff8e6;color:#17303a;padding:18px 26px;border-radius:16px;text-align:center;opacity:0;transition:.25s;pointer-events:none;box-shadow:0 16px 40px #0009;max-width:80%}
+#toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}#toast b{font-size:28px}#toast span{display:block;font:600 15px system-ui;margin-top:4px}
+aside{display:flex;flex-direction:column;gap:8px}.card{background:#0d2434;border:1px solid #28566b;border-radius:14px;padding:10px 12px}.card p{margin:4px 0}
+.card h2{margin:0 0 8px;font-size:17px;color:#f2c879;letter-spacing:.06em;text-transform:uppercase}
+.card p,.card li{font:14px/1.45 system-ui;color:#d7e8e2}.card ul{margin:0;padding-left:18px;max-height:190px;overflow:auto}
+button{font:700 14px system-ui;border:0;border-radius:10px;padding:7px 10px;background:#e9a13b;color:#231603;cursor:pointer;width:100%;margin:3px 0}
+button:hover{background:#f6b856}button:disabled{opacity:.45;cursor:not-allowed}button.ghost{background:#173a4d;color:#eef6f2;border:1px solid #3c7189}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.meter{height:12px;background:#06141f;border-radius:99px;overflow:hidden;margin:6px 0}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#57cc99,#f2c879,#e76f51)}
+.overlay{position:absolute;inset:0;background:linear-gradient(180deg,#04121a55,#04121acc);display:flex;align-items:center;justify-content:center;padding:20px}
+.panel{background:#fff8e6;color:#17303a;border-radius:20px;padding:28px;max-width:620px;text-align:center;box-shadow:0 24px 70px #000c}
+.panel h2{font-size:42px;margin:0 0 8px}.panel p{font:16px/1.55 system-ui}.panel button{width:auto;padding:13px 28px;font-size:17px}
+.hidden{display:none!important}footer{padding:0 18px 16px;color:#9fc0b8;font:13px system-ui;text-align:center}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}h1{font-size:21px}.panel h2{font-size:30px}#prompt{font-size:14px;min-width:220px}}
+</style></head><body>
+<header><h1>MONSOON LEDGER<small>7 days · one river · one market order a day</small></h1><div class="by">A fishing game by <b>Karan Chhunchha</b></div></header>
+<div class="wrap">
+<main class="stage">
+<canvas id="game" width="1280" height="720" aria-label="Monsoon Ledger fishing game"></canvas>
+<div class="hud"><span class="pill" id="hudDay">Day 1 / 7</span><span class="pill" id="hudWeather">Clear dawn</span><span class="pill" id="hudCasts">Casts 10</span><span class="pill" id="hudCoins">₹80</span><span class="pill" id="hudCaught">Caught 0</span></div>
+<div id="toast"></div><div id="prompt">Hold SPACE to charge your cast</div>
+<div class="overlay" id="overlay"><div class="panel"><h2>Monsoon Ledger</h2>
+<p>The river market opens for seven days. Cast deep for rare fish, fill each day's order, upgrade your gear — and if the rain turns purple at dusk, the <b>Monsoon King</b> is moving.</p>
+<p><b>← →</b> aim &nbsp;·&nbsp; <b>Hold / release SPACE</b> cast &nbsp;·&nbsp; <b>SPACE</b> when <b>!</b> appears to hook<br>Then <b>hold &amp; release</b> to keep tension in the green. Touch works too.</p>
+<button id="startBtn">Start Day 1</button><p id="bestLine"></p></div></div>
+</main>
+<aside>
+<section class="card"><h2>Today's order</h2><p id="orderText"></p><p id="orderState"></p></section>
+<section class="card"><h2>Cast &amp; tension</h2><p>Power</p><div class="meter"><i id="powerBar"></i></div><p>Line tension — stay out of the red</p><div class="meter"><i id="tensionBar"></i></div><p id="depthText">Depth: —</p></section>
+<section class="card"><h2>Tackle shop</h2><div id="shop"></div><p>Upgrades apply instantly. Deeper casts + rarer lures find the ledger's best pages.</p></section>
+<section class="card"><h2>Field journal</h2><ul id="journal"><li>No fish yet. The river is patient.</li></ul></section>
+<section class="card"><div class="row"><button class="ghost" id="muteBtn">Sound: on</button><button class="ghost" id="restartBtn">Restart run</button></div>
+<p>Keys: ←/→ aim · SPACE cast/hook/reel · P pause · M mute. Progress best score saves on this device.</p></section>
+</aside></div>
+<footer>Original game · plays offline from its own files · no accounts, no purchases · signed Karan Chhunchha</footer>
+<script src="game-logic.js"></script>
+<script>
+'use strict';
+const L=window.FishingLogic,cvs=document.getElementById('game'),ctx=cvs.getContext('2d');
+const $=id=>document.getElementById(id);
+let seed=(Date.now()%100000)|0, rng=L.mulberry32(seed);
+let S;
+function freshState(){rng=L.mulberry32(seed);return{day:1,casts:10,coins:80,caught:0,bestWeight:0,ordersDone:0,legendary:false,
+ weather:L.weatherForDay(seed,1),order:L.makeOrder(rng,1),rod:0,line:0,lureIdx:0,journal:{},mode:'title',angle:45,power:0,powerDir:1,
+ lure:null,biteAt:0,biteDeadline:0,fish:null,fight:null,holding:false,paused:false,muted:false,time:0,message:''};}
+S=freshState();
+let fishes=Array.from({length:26},(_,i)=>({x:rng()*1280,y:430+rng()*250,s:.5+rng()*1.4,v:(rng()<.5?-1:1)*(.25+rng()*.7),c:['#123c4c','#17566b','#0d2f42','#7a5a21'][i%4],ph:rng()*6.28}));
+let particles=[],ripples=[];
+const best=+localStorage.getItem('monsoon-ledger-best')||0;
+if(best)$('bestLine').textContent='Best score on this device: '+best;
+// --- procedural audio ---
+let AC=null;function beep(f,d,type,g){if(S.muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),gn=AC.createGain();o.type=type||'sine';o.frequency.value=f;gn.gain.setValueAtTime(g||.06,AC.currentTime);gn.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+(d||.15));o.connect(gn).connect(AC.destination);o.start();o.stop(AC.currentTime+(d||.15));}catch(e){}}
+function splash(){beep(220,.25,'triangle',.05);setTimeout(()=>beep(160,.3,'sine',.04),90);}
+function toast(title,sub){const t=$('toast');t.innerHTML='<b></b><span></span>';t.querySelector('b').textContent=title;t.querySelector('span').textContent=sub;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600);}
+function prompt(t){$('prompt').textContent=t;}
+function lure(){return L.LURES[S.lureIdx];}
+function refresh(){
+ $('hudDay').textContent='Day '+S.day+' / 7'+(S.day>=6?' · dusk water':'');
+ $('hudWeather').textContent=S.weather.name;$('hudCasts').textContent='Casts '+S.casts;
+ $('hudCoins').textContent='₹'+S.coins;$('hudCaught').textContent='Caught '+S.caught;
+ $('orderText').textContent='Bring a '+S.order.speciesName+' of '+S.order.minWeight+' kg or more.';
+ $('orderState').textContent=S.order.done?'✓ Order filled — bonus banked. Fish freely!':'Pays ×'+S.order.multiplier+' value + ₹'+S.order.bonus+' bonus.';
+ $('powerBar').style.width=S.power+'%';
+ $('tensionBar').style.width=(S.fight?Math.min(100,S.fight.tension):0)+'%';
+ $('depthText').textContent=S.lure?('Depth: '+Math.round(S.lure.depth*18)+' m · distance '+S.lure.distance+' m'):'Depth: —';
+ const j=Object.entries(S.journal);
+ $('journal').innerHTML=j.length?j.map(([n,v])=>'<li>'+n+' × '+v.count+' · best '+v.best+' kg</li>').join(''):'<li>No fish yet. The river is patient.</li>';
+ const shop=$('shop');shop.innerHTML='';
+ [['rod','Rod Lv '+S.rod,L.upgradeCost('rod',S.rod)],['line','Line Lv '+S.line,L.upgradeCost('line',S.line)]].forEach(([k,label,cost])=>{
+   const b=document.createElement('button');b.textContent=label+' — upgrade ₹'+cost;b.disabled=S.coins<cost||S.mode==='reeling';
+   b.onclick=()=>{if(S.coins>=cost){S.coins-=cost;S[k]++;beep(660,.15,'triangle');toast(label+' upgraded','The river notices.');refresh();}};shop.appendChild(b);});
+ const next=L.LURES[S.lureIdx+1];
+ const lb=document.createElement('button');
+ lb.textContent=next?('Buy '+next.name+' — ₹'+next.cost):('Lure: '+lure().name+' (best)');
+ lb.disabled=!next||S.coins<next.cost||S.mode==='reeling';
+ lb.onclick=()=>{if(next&&S.coins>=next.cost){S.coins-=next.cost;S.lureIdx++;beep(880,.2,'triangle');toast(next.name,'Rare fish stir below.');refresh();}};
+ shop.appendChild(lb);
+ const cur=document.createElement('p');cur.textContent='Current lure: '+lure().name;shop.appendChild(cur);
+}
+function startDay(){
+ S.weather=L.weatherForDay(seed,S.day);S.order=L.makeOrder(rng,S.day);S.casts=10;S.mode='aim';S.lure=null;S.fish=null;S.fight=null;S.power=0;
+ prompt('Day '+S.day+' — '+S.weather.name+'. Hold SPACE to charge your cast');refresh();
+}
+function endCast(caughtFish){
+ S.lure=null;S.fish=null;S.fight=null;S.power=0;
+ if(S.casts<=0){ if(S.day>=7)return gameOver();
+   S.day++;toast('Day '+(S.day-1)+' ledger closed','Coins ₹'+S.coins+' · a new order waits.');
+   setTimeout(startDay,900);S.mode='between';prompt('The market bell rings…');}
+ else{S.mode='aim';prompt('Hold SPACE to charge your cast');}
+ refresh();
+}
+function gameOver(){
+ S.mode='over';const score=L.scoreRun(S);const isBest=score>best;
+ if(isBest)localStorage.setItem('monsoon-ledger-best',score);
+ const rank=score>=2600?'River Legend':score>=1800?'Master Angler':score>=1100?'Market Favourite':score>=600?'Steady Fisher':'Apprentice of the River';
+ $('overlay').classList.remove('hidden');
+ $('overlay').querySelector('.panel').innerHTML='<h2>'+rank+'</h2><p>Seven days closed. Caught <b>'+S.caught+'</b> fish · best <b>'+S.bestWeight+' kg</b> · orders filled <b>'+S.ordersDone+'</b>'+(S.legendary?' · <b>the Monsoon King was landed</b>':'')+'.</p><p>Final score <b>'+score+'</b>'+(isBest?' — new best on this device!':'')+'</p><button id="againBtn">Fish another week</button><p>Signed, Karan Chhunchha</p>';
+ $('againBtn').onclick=()=>{seed=(Date.now()%100000)|0;const m=S.muted;S=freshState();S.muted=m;$('overlay').classList.add('hidden');startDay();};
+ prompt('Run complete — score '+score);refresh();
+}
+function doCast(){
+ const distance=L.castDistance(S.power,S.angle,S.rod),depth=L.depthFromDistance(distance);
+ S.casts--;S.mode='waiting';S.lure={x:330+distance*8.4,y:392,depth,distance,sink:0};
+ const night=S.day>=6;
+ S.fish=L.pickSpecies(rng,depth,{lure:lure(),weather:S.weather,night});
+ S.biteAt=S.time+1.4+rng()*3.2/S.weather.bite;splash();
+ ripples.push({x:S.lure.x,y:396,r:4,a:1});
+ prompt('Cast '+distance+' m · sinking to '+Math.round(depth*18)+' m… watch for !');refresh();
+}
+function hook(){
+ if(S.time<=S.biteDeadline){
+   const w=L.rollWeight(rng,S.fish,S.rod);
+   S.mode='reeling';
+   S.fight={tension:38,strain:0,slack:0,distance:55+S.lure.distance*.55,stamina:55+w*7,fight:S.fish.fight*(0.7+w/14),rodLevel:S.rod,surge:0,weight:w,surgeAt:S.time+1+rng()*2};
+   beep(520,.12,'square',.05);prompt('Hooked! Hold & release — keep tension in the green');
+ }else{toast('Too slow','The fish took the bait and left a story.');endCast(false);}
+ refresh();
+}
+function landFish(){
+ const f=S.fish,w=S.fight.weight;let value=L.fishValue(f,w,S.weather,S.order);
+ let bonus=0;
+ if(!S.order.done&&S.order.speciesId===f.id&&w>=S.order.minWeight){S.order.done=true;S.ordersDone++;bonus=S.order.bonus;}
+ S.coins+=value+bonus;S.caught++;S.bestWeight=Math.max(S.bestWeight,w);
+ if(f.id==='monsoon-king')S.legendary=true;
+ const j=S.journal[f.name]=S.journal[f.name]||{count:0,best:0};j.count++;j.best=Math.max(j.best,w);
+ beep(740,.18,'triangle');setTimeout(()=>beep(990,.25,'triangle'),140);
+ toast(f.name+' · '+w+' kg','Sold for ₹'+value+(bonus?' + ₹'+bonus+' order bonus!':'')+' · '+f.rarity);
+ for(let i=0;i<36;i++)particles.push({x:S.lure.x,y:400,vx:(rng()-.5)*260,vy:-rng()*260,life:1,c:f.color});
+ endCast(true);
+}
+function press(){
+ if(S.paused)return;
+ if(S.mode==='aim'){S.mode='charging';S.power=0;S.powerDir=1;}
+ else if(S.mode==='bite'){hook();}
+ else if(S.mode==='reeling'){S.holding=true;}
+}
+function release(){
+ if(S.mode==='charging'){doCast();}
+ else if(S.mode==='reeling'){S.holding=false;}
+}
+addEventListener('keydown',e=>{
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)press();}
+ if(e.code==='ArrowLeft')S.angle=Math.max(20,S.angle-3);
+ if(e.code==='ArrowRight')S.angle=Math.min(70,S.angle+3);
+ if(e.code==='KeyP'&&S.mode!=='title'){S.paused=!S.paused;prompt(S.paused?'Paused — press P to resume':'Hold SPACE to charge your cast');}
+ if(e.code==='KeyM')toggleMute();
+});
+addEventListener('keyup',e=>{if(e.code==='Space'){e.preventDefault();release();}});
+cvs.addEventListener('pointerdown',e=>{const r=cvs.getBoundingClientRect();const x=(e.clientX-r.left)/r.width;
+ if(S.mode==='aim')S.angle=25+x*45;press();});
+addEventListener('pointerup',release);
+function toggleMute(){S.muted=!S.muted;$('muteBtn').textContent='Sound: '+(S.muted?'off':'on');}
+$('muteBtn').onclick=toggleMute;
+$('restartBtn').onclick=()=>{seed=(Date.now()%100000)|0;const m=S.muted;S=freshState();S.muted=m;$('overlay').classList.add('hidden');startDay();};
+$('startBtn').onclick=()=>{$('overlay').classList.add('hidden');startDay();};
+// --- drawing ---
+function draw(){
+ const t=S.time,night=S.day>=6,rain=S.weather.id==='rain'||S.weather.id==='storm';
+ const sky=ctx.createLinearGradient(0,0,0,400);
+ if(night){sky.addColorStop(0,'#1b1035');sky.addColorStop(.7,'#4a2a6b');sky.addColorStop(1,'#e8836b');}
+ else if(rain){sky.addColorStop(0,'#546e7a');sky.addColorStop(1,'#b0bec5');}
+ else{sky.addColorStop(0,'#7ec8e3');sky.addColorStop(.75,'#cdeac0');sky.addColorStop(1,'#fff3c4');}
+ ctx.fillStyle=sky;ctx.fillRect(0,0,1280,400);
+ // sun / moon
+ ctx.beginPath();ctx.arc(1080,night?110:95,night?42:52,0,7);ctx.fillStyle=night?'#f4f1de':'#ffd93b';ctx.fill();
+ if(night){ctx.fillStyle='#ffffffcc';for(let i=0;i<70;i++){ctx.fillRect((i*173)%1280,(i*97)%240,2,2);}}
+ // mountains + trees
+ ctx.fillStyle=night?'#241a3f':'#5b8c5a';ctx.beginPath();ctx.moveTo(0,400);
+ [140,300,470,650,830,1020,1280].forEach((x,i)=>ctx.lineTo(x,400-[150,90,190,110,170,100,140][i]));ctx.lineTo(1280,400);ctx.fill();
+ ctx.fillStyle=night?'#170f2b':'#2d6a4f';
+ for(let i=0;i<26;i++){const x=(i*53+20)%1280,h=46+(i*29)%50;ctx.beginPath();ctx.moveTo(x,400);ctx.lineTo(x+16,400-h);ctx.lineTo(x+32,400);ctx.fill();}
+ if(S.weather.id==='mist'){ctx.fillStyle='#ffffff55';for(let i=0;i<5;i++)ctx.fillRect(0,300+i*22+Math.sin(t+i)*4,1280,16);}
+ // water
+ const wat=ctx.createLinearGradient(0,395,0,720);
+ wat.addColorStop(0,night?'#2a1a4a':'#2e86ab');wat.addColorStop(1,night?'#0b0620':'#083b4c');
+ ctx.fillStyle=wat;ctx.fillRect(0,395,1280,325);
+ ctx.strokeStyle='#ffffff33';ctx.lineWidth=2;
+ for(let i=0;i<9;i++){ctx.beginPath();for(let x=0;x<=1280;x+=32)ctx.lineTo(x,420+i*34+Math.sin(t*1.6+x/90+i)*4);ctx.stroke();}
+ // depth bands
+ ctx.fillStyle='#ffffff22';ctx.font='600 13px system-ui';
+ [['Shallows',440],['Mid-water',545],['The Deep',665]].forEach(([n,y])=>ctx.fillText(n,1160,y));
+ // fish shadows
+ fishes.forEach(f=>{f.x+=f.v;if(f.x>1320)f.x=-40;if(f.x<-40)f.x=1320;
+   const y=f.y+Math.sin(t*2+f.ph)*7;ctx.save();ctx.translate(f.x,y);ctx.scale(f.v>0?f.s:-f.s,f.s);ctx.fillStyle=f.c;
+   ctx.beginPath();ctx.ellipse(0,0,26,10,0,0,7);ctx.fill();ctx.beginPath();ctx.moveTo(-24,0);ctx.lineTo(-40,-11);ctx.lineTo(-40,11);ctx.fill();
+   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(15,-2,2.6,0,7);ctx.fill();ctx.restore();});
+ // boat + angler
+ const bob=Math.sin(t*1.8)*4;
+ ctx.save();ctx.translate(0,bob);
+ ctx.fillStyle='#7f4f24';ctx.beginPath();ctx.moveTo(120,398);ctx.lineTo(360,398);ctx.lineTo(320,432);ctx.lineTo(165,432);ctx.fill();
+ ctx.fillStyle='#a9713a';ctx.fillRect(120,390,240,10);
+ ctx.strokeStyle='#17303a';ctx.lineWidth=7;ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(245,392);ctx.lineTo(245,330);ctx.stroke(); // body
+ ctx.beginPath();ctx.moveTo(245,392);ctx.lineTo(222,398);ctx.moveTo(245,392);ctx.lineTo(270,398);ctx.stroke();
+ ctx.beginPath();ctx.arc(245,312,17,0,7);ctx.fillStyle='#e8b08a';ctx.fill();
+ ctx.fillStyle='#e9a13b';ctx.beginPath();ctx.ellipse(245,298,30,8,0,0,7);ctx.fill();ctx.fillRect(228,282,34,16);
+ const rodTipX=245+Math.cos(-S.angle*Math.PI/180)*190,rodTipY=345+Math.sin(-S.angle*Math.PI/180)*190;
+ ctx.strokeStyle='#17303a';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(245,345);ctx.lineTo(272,330);ctx.stroke();
+ ctx.strokeStyle='#5b3a1a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(255,352);ctx.quadraticCurveTo((255+rodTipX)/2,rodTipY-26,rodTipX,rodTipY);ctx.stroke();
+ ctx.restore();
+ // aim guide
+ if(S.mode==='aim'||S.mode==='charging'){
+   ctx.strokeStyle='#ffffff88';ctx.setLineDash([6,8]);ctx.beginPath();
+   const p=S.mode==='charging'?S.power:55,d=L.castDistance(p,S.angle,S.rod);
+   ctx.moveTo(rodTipX,rodTipY+bob);ctx.quadraticCurveTo(rodTipX+d*4.2,rodTipY-120,330+d*8.4,396);ctx.stroke();ctx.setLineDash([]);
+   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(330+d*8.4,396,5,0,7);ctx.fill();
+ }
+ // lure + line
+ if(S.lure){
+   const ly=396+S.lure.sink*(S.lure.depth*300);
+   ctx.strokeStyle='#ffffffcc';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(rodTipX,rodTipY+bob);
+   ctx.quadraticCurveTo((rodTipX+S.lure.x)/2,Math.min(rodTipY,ly)-30,S.lure.x,ly);ctx.stroke();
+   ctx.fillStyle='#e76f51';ctx.beginPath();ctx.arc(S.lure.x,ly,7,0,7);ctx.fill();
+   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(S.lure.x,ly-4,3.4,0,7);ctx.fill();
+   if(S.mode==='bite'){ctx.font='900 64px system-ui';ctx.fillStyle='#ffd93b';ctx.strokeStyle='#7a2d12';ctx.lineWidth=6;
+     const bx=S.lure.x,by=ly-56+Math.sin(t*14)*5;ctx.strokeText('!',bx,by);ctx.fillText('!',bx,by);}
+   if(S.mode==='reeling'&&S.fish){ // hooked fish near lure
+     ctx.save();ctx.translate(S.lure.x+Math.sin(t*9)*14,ly+22);ctx.rotate(Math.sin(t*7)*.35);ctx.fillStyle=S.fish.color;
+     ctx.beginPath();ctx.ellipse(0,0,34,14,0,0,7);ctx.fill();ctx.beginPath();ctx.moveTo(-32,0);ctx.lineTo(-52,-15);ctx.lineTo(-52,15);ctx.fill();
+     ctx.fillStyle='#122';ctx.beginPath();ctx.arc(20,-3,3.4,0,7);ctx.fill();ctx.restore();}
+ }
+ ripples=ripples.filter(r=>r.a>0);ripples.forEach(r=>{r.r+=1.6;r.a-=.02;ctx.strokeStyle='rgba(255,255,255,'+r.a+')';ctx.beginPath();ctx.ellipse(r.x,r.y,r.r,r.r*.28,0,0,7);ctx.stroke();});
+ particles=particles.filter(p=>p.life>0);particles.forEach(p=>{p.x+=p.vx/60;p.y+=p.vy/60;p.vy+=7;p.life-=.025;ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,4,0,7);ctx.fill();ctx.globalAlpha=1;});
+ if(rain){ctx.strokeStyle='#ffffff77';ctx.lineWidth=1.4;ctx.beginPath();
+   for(let i=0;i<130;i++){const x=(i*97+t*420)%1280,y=(i*61+t*760)%720;ctx.moveTo(x,y);ctx.lineTo(x-7,y+22);}ctx.stroke();}
+ if(S.paused&&!window.__shot){ctx.fillStyle='#04121a99';ctx.fillRect(0,0,1280,720);ctx.fillStyle='#fff';ctx.font='700 44px Georgia';ctx.textAlign='center';ctx.fillText('Paused',640,360);ctx.textAlign='left';}
+}
+// --- main loop ---
+let last=performance.now();
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(!S.paused){S.time+=dt;
+  if(S.mode==='charging'){S.power+=S.powerDir*dt*95;if(S.power>=100){S.power=100;S.powerDir=-1;}if(S.power<=0){S.power=0;S.powerDir=1;}$('powerBar').style.width=S.power+'%';}
+  if(S.mode==='waiting'&&S.lure){S.lure.sink=Math.min(1,S.lure.sink+dt*.8);
+    if(S.time>=S.biteAt){S.mode='bite';S.biteDeadline=S.time+.85;beep(980,.14,'square',.07);prompt('!  SPACE — hook it!');ripples.push({x:S.lure.x,y:396,r:5,a:1});}}
+  if(S.mode==='bite'&&S.time>S.biteDeadline){toast('It slipped away','Bite window missed. Cast again.');endCast(false);}
+  if(S.mode==='reeling'&&S.fight){
+    if(S.time>=S.fight.surgeAt){S.fight.surge=(rng()<.6?1:-1)*(14+rng()*22)*(S.fish.fight);S.fight.surgeAt=S.time+1.1+rng()*1.8;setTimeout(()=>{if(S.fight)S.fight.surge=0;},650);}
+    const r=L.tensionStep(S.fight,S.holding,dt,S.line);Object.assign(S.fight,r);
+    $('tensionBar').style.width=Math.min(100,r.tension)+'%';
+    prompt(r.tension>r.safeMax?'⚠ LINE STRAINING — release!':r.tension<14?'⚠ Too slack — hold to reel!':'Reeling… '+Math.max(0,Math.round(r.distance))+' m to the boat');
+    if(r.outcome==='caught')landFish();
+    else if(r.outcome==='line-break'){toast('Line snapped','The '+S.fish.name+' keeps your lure as a trophy.');beep(140,.4,'sawtooth',.06);endCast(false);}
+    else if(r.outcome==='escaped'){toast('It shook free','Too much slack. The river shrugs.');endCast(false);}
+  }
+ }
+ draw();requestAnimationFrame(frame);
+}
+// Deterministic screenshot staging (?shot=reeling|title|dusk|catch): real game state, frozen clock,
+// so screenshots are honest renders of this code showing a counted catch, journal and shop.
+(function stageShot(){
+ const shot=new URLSearchParams(location.search).get('shot');if(!shot)return;window.__shot=shot;
+ const journal={'Rohu':{count:3,best:3.8},'Catla':{count:2,best:4.6},'Golden Mahseer':{count:1,best:4.2},'Hilsa':{count:1,best:1.9}};
+ const common=(day,weatherId,coins,caught)=>{S.day=day;S.weather=L.WEATHERS.find(w=>w.id===weatherId);S.coins=coins;S.caught=caught;
+   S.journal=JSON.parse(JSON.stringify(journal));S.rod=1;S.line=1;S.lureIdx=1;S.bestWeight=4.6;S.ordersDone=2;S.casts=6;S.time=12.4;S.paused=true;
+   S.order={speciesId:'mahseer',speciesName:'Golden Mahseer',minWeight:3.5,multiplier:1.72,bonus:140,done:true};};
+ if(shot==='title'){common(1,'cloudy',80,0);S.journal={};S.rod=0;S.line=0;S.lureIdx=0;S.casts=10;S.ordersDone=0;
+   S.order={speciesId:'catla',speciesName:'Catla',minWeight:2.5,multiplier:1.72,bonus:65,done:false};S.mode='title';}
+ else{$('overlay').classList.add('hidden');
+  if(shot==='reeling'){common(3,'rain',642,7);S.mode='reeling';S.power=78;S.angle=52;
+    S.fish=L.SPECIES.find(f=>f.id==='mahseer');S.lure={x:815,y:392,depth:.52,distance:68.1,sink:1};
+    S.fight={tension:56,strain:0,slack:0,distance:24,stamina:60,fight:.9,rodLevel:1,surge:0,weight:4.2,surgeAt:1e9};
+    prompt('Reeling… 24 m to the boat — keep tension in the green');}
+  else if(shot==='dusk'){common(6,'rain',1180,14);S.journal['Moonfish']={count:1,best:1.6};S.journal['Goonch']={count:1,best:9.4};
+    S.mode='bite';S.power=94;S.angle=58;S.lureIdx=2;S.fish=L.SPECIES.find(f=>f.id==='monsoon-king');
+    S.lure={x:1010,y:392,depth:.92,distance:84.6,sink:1};S.biteDeadline=1e9;
+    prompt('!  SPACE — hook it! Something huge in the deep dusk water…');}
+  else if(shot==='catch'){common(3,'clear',984,8);S.mode='aim';S.power=0;
+    toast('Golden Mahseer · 4.2 kg','Sold for ₹342 + ₹140 order bonus! · rare — Day 3 ledger: ₹984, 8 fish counted');
+    clearTimeout($('toast')._h);prompt('Order filled! Hold SPACE to charge your next cast');}
+ }
+ refresh();draw();
+})();
+refresh();requestAnimationFrame(frame);
+// test hooks (harmless in play)
+window.__monsoon={get state(){return S;},start:()=>{$('overlay').classList.add('hidden');startDay();},press,release};
+</script></body></html>

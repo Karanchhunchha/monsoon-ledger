@@ -1,0 +1,17 @@
+const assert=require('assert');const L=require('../game/game-logic.js');let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',n,name);};
+t('18 species incl legendary+junk',()=>{assert.equal(L.SPECIES.length,18);assert.ok(L.SPECIES.some(s=>s.rarity==='legendary'));});
+t('seeded rng deterministic',()=>{const a=L.mulberry32(42),b=L.mulberry32(42);assert.equal(a(),b());assert.equal(a(),b());});
+t('deep water favours deep species',()=>{const r=L.mulberry32(7);let deep=0;for(let i=0;i<400;i++){const s=L.pickSpecies(r,0.95,{});if(s.minD>=0.5)deep++;}assert.ok(deep>200,deep);});
+t('night fish only at night',()=>{const r=L.mulberry32(3);for(let i=0;i<300;i++)assert.notEqual(L.pickSpecies(r,0.2,{night:false}).id,'moonfish');});
+t('weight within species range-ish',()=>{const r=L.mulberry32(9),s=L.SPECIES[8];for(let i=0;i<200;i++){const w=L.rollWeight(r,s,0);assert.ok(w>=s.base&&w<=s.maxW+0.01,w);}});
+t('order bonus multiplies value',()=>{const s=L.SPECIES[0];const plain=L.fishValue(s,3,L.WEATHERS[0],null);const ord=L.fishValue(s,3,L.WEATHERS[0],{speciesId:'rohu',minWeight:2,multiplier:2});assert.ok(ord>plain*1.8);});
+t('order is fillable species',()=>{const o=L.makeOrder(L.mulberry32(5),3);assert.ok(o.minWeight>0&&o.multiplier>1&&o.bonus>0);});
+t('holding raises tension, releasing lowers',()=>{const base={tension:40,strain:0,slack:0,distance:60,stamina:80,fight:.5};assert.ok(L.tensionStep(base,true,.5,0).tension>40);assert.ok(L.tensionStep(base,false,.5,0).tension<40);});
+t('sustained red tension breaks line',()=>{let s={tension:115,strain:0,slack:0,distance:60,stamina:80,fight:1};let out;for(let i=0;i<40&&!out;i++){s=L.tensionStep(s,true,.1,0);out=s.outcome;}assert.equal(out,'line-break');});
+t('sustained slack escapes',()=>{let s={tension:5,strain:0,slack:0,distance:60,stamina:80,fight:.5};let out;for(let i=0;i<60&&!out;i++){s=L.tensionStep(s,false,.1,0);out=s.outcome;}assert.equal(out,'escaped');});
+t('good reeling catches',()=>{let s={tension:45,strain:0,slack:0,distance:30,stamina:60,fight:.4,rodLevel:1};let out;for(let i=0;i<600&&!out;i++){s=L.tensionStep(s,s.tension<55,.1,1);out=s.outcome;}assert.equal(out,'caught');});
+t('cast distance grows with power, depth maps',()=>{assert.ok(L.castDistance(90,45,0)>L.castDistance(30,45,0));assert.ok(L.depthFromDistance(90)>L.depthFromDistance(20));});
+t('upgrade costs rise',()=>{assert.ok(L.upgradeCost('rod',2)>L.upgradeCost('rod',0));});
+t('score rewards orders+legendary',()=>{assert.ok(L.scoreRun({coins:100,caught:5,bestWeight:3,ordersDone:2,legendary:true})>L.scoreRun({coins:100,caught:5,bestWeight:3,ordersDone:0,legendary:false}));});
+t('weather deterministic per day',()=>{assert.equal(L.weatherForDay(11,3).id,L.weatherForDay(11,3).id);});
+console.log('\n'+n+'/'+n+' tests passed');
