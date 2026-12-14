@@ -45,3 +45,7 @@ requests, no build step, no accounts, no purchases.
 Verify the hand-in locally: `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts`
 
 MIT licensed — see `LICENSE`. Signed, Karan Chhunchha.
+
+[![make.fun](https://make.fun/badge/best-fishing-game-20261213-1200.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200)
+[![rank](https://make.fun/badge/best-fishing-game-20261213-1200/Karanchhunchha/monsoon-ledger/rank.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200/leaderboard)
+[![reward](https://make.fun/badge/best-fishing-game-20261213-1200/Karanchhunchha/monsoon-ledger/reward.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200)
